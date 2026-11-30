@@ -1,36 +1,42 @@
-import { STORAGE_KEYS } from '../config/apiConfig'
+import axios from 'axios'
+import { API_BASE_URL, STORAGE_KEYS } from '../config/apiConfig'
 
-export async function apiRequest(url, opciones = {}) {
+export const api = axios.create({
+  baseURL: API_BASE_URL,
+  timeout: 10000
+})
+
+api.interceptors.request.use((config) => {
   const token = localStorage.getItem(STORAGE_KEYS.TOKEN)
-  const controller = new AbortController()
-  const timeoutId = setTimeout(() => controller.abort(), 6000)
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`
+  }
+  return config
+})
+
+export async function apiRequest(endpoint, options = {}) {
+  const { method = 'GET', body, headers, ...rest } = options
+
+  const urlLimpia =
+    endpoint.startsWith(`${API_BASE_URL}/`) || endpoint === API_BASE_URL
+      ? endpoint.slice(API_BASE_URL.length)
+      : endpoint
 
   try {
-    const respuesta = await fetch(url, {
-      ...opciones,
-      signal: controller.signal,
-      headers: {
-        'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        ...opciones.headers
-      }
+    const respuesta = await api({
+      url: urlLimpia,
+      method,
+      data: body ? (typeof body === 'string' ? JSON.parse(body) : body) : undefined,
+      headers,
+      ...rest
     })
-
-    if (respuesta.status === 204) return null
-
-    const datos = await respuesta.json().catch(() => null)
-
-    if (!respuesta.ok) {
-      throw new Error(datos?.mensaje || `Error HTTP ${respuesta.status}`)
-    }
-
-    return datos
+    return respuesta.data
   } catch (error) {
-    if (error.name === 'AbortError') {
-      throw new Error('No se pudo conectar con el servidor (puerto 8080 sin respuesta).')
-    }
-    throw error
-  } finally {
-    clearTimeout(timeoutId)
+    const mensaje =
+      error.response?.data?.mensaje ||
+      error.response?.data?.error ||
+      error.message ||
+      'Error en la solicitud'
+    throw new Error(mensaje)
   }
 }

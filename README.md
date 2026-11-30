@@ -23,6 +23,14 @@ Plataforma web e-commerce y panel de administración de **Sonido Vivo**, desarro
 - **Testing Unitario:** Vitest (`vitest.config.js`) con reportes de cobertura en `coverage/`
 - **Despliegue en Producción:** `vite preview` ejecutado como demonio persistente con PM2 en AWS EC2 (Ubuntu)
 
+- **Cliente HTTP:** Implementado con **Axios** (`src/services/api.js`), configurado con `baseURL: '/api'` e interceptor de peticiones que adjunta automáticamente el token JWT (`Authorization: Bearer <token>`) desde `localStorage`.
+
+- **Proxy de integración:** Vite redirige las peticiones `/api` hacia el backend Express en `http://localhost:8080` tanto en desarrollo (`npm run dev`) como en producción (`npm run preview`).
+
+### Credenciales de prueba
+- **Administrador:** `admin@sonidovivo.cl` / `Admin123!`
+- **Cliente:** `cliente@sonidovivo.cl` / `Cliente123!`
+
 ---
 
 ## Estructura Completa del Proyecto
