@@ -25,7 +25,7 @@ export function AuthProvider({ children }) {
     const usuarioActualizado = {
       ...sesion.usuario,
       nombre: datosNuevos.nombre.trim(),
-      email: datosNuevos.email.trim()
+      email: datosNuevos.email.trim().toLowerCase()
     }
 
     if (import.meta.env.VITE_USE_MOCK === 'true') {
@@ -37,13 +37,16 @@ export function AuthProvider({ children }) {
         )
         localStorage.setItem(mockKey, JSON.stringify(actualizada))
       }
-    } else if (sesion.usuario.rol === 'ADMIN' && sesion.usuario.id) {
-      await actualizarUsuario(sesion.usuario.id, {
+    } else if (sesion.usuario.id) {
+      const respuestaApi = await actualizarUsuario(sesion.usuario.id, {
         nombre: usuarioActualizado.nombre,
-        email: usuarioActualizado.email,
-        rol: usuarioActualizado.rol,
-        activo: usuarioActualizado.activo !== false
+        email: usuarioActualizado.email
       })
+      if (respuestaApi) {
+        usuarioActualizado.nombre = respuestaApi.nombre || usuarioActualizado.nombre
+        usuarioActualizado.email = respuestaApi.email || usuarioActualizado.email
+        usuarioActualizado.rol = respuestaApi.rol || usuarioActualizado.rol
+      }
     }
 
     guardarSesion(sesion.token, usuarioActualizado)
@@ -56,11 +59,16 @@ export function AuthProvider({ children }) {
     setSesion({ token: null, usuario: null })
   }
 
+  const rolActual = sesion.usuario?.rol
+
   const valor = {
     token: sesion.token,
     usuario: sesion.usuario,
     estaAutenticado: Boolean(sesion.token && sesion.usuario),
-    esAdmin: sesion.usuario?.rol === 'ADMIN',
+    esAdmin: rolActual === 'ADMIN',
+    esVendedor: rolActual === 'VENDEDOR',
+    esCliente: rolActual === 'CLIENTE',
+    puedeComprar: !rolActual || rolActual === 'CLIENTE',
     iniciarSesion,
     actualizarPerfil,
     cerrarSesion
@@ -77,6 +85,9 @@ export function useAuth() {
       usuario: null,
       estaAutenticado: false,
       esAdmin: false,
+      esVendedor: false,
+      esCliente: false,
+      puedeComprar: true,
       iniciarSesion: async () => {},
       actualizarPerfil: async () => null,
       cerrarSesion: () => {}

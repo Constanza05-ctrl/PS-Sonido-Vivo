@@ -263,6 +263,7 @@ function AdminUsuarios() {
                     required
                   >
                     <option value="CLIENTE">CLIENTE</option>
+                    <option value="VENDEDOR">VENDEDOR</option>
                     <option value="ADMIN">ADMIN</option>
                   </select>
                 </div>
@@ -380,7 +381,7 @@ function AdminUsuarios() {
                       <td>
                         <span
                           className={`badge ${
-                            u.rol === 'ADMIN' ? 'bg-primary' : 'bg-secondary'
+                            u.rol === 'ADMIN' ? 'bg-primary' : u.rol === 'VENDEDOR' ? 'bg-info text-dark' : 'bg-secondary'
                           }`}
                         >
                           {u.rol}

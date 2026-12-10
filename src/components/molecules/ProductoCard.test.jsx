@@ -1,7 +1,13 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import ProductoCard from './ProductoCard'
 import { CarritoProvider } from '../../context/CarritoContext'
+import { useAuth } from '../../context/AuthContext'
+
+vi.mock('../../context/AuthContext', () => ({
+  useAuth: vi.fn()
+}))
 
 describe('ProductoCard', () => {
   const producto = {
@@ -13,11 +19,28 @@ describe('ProductoCard', () => {
     stock: 10
   }
 
+  beforeEach(() => {
+    useAuth.mockReturnValue({
+      token: null,
+      usuario: null,
+      estaAutenticado: false,
+      esAdmin: false,
+      esVendedor: false,
+      esCliente: false,
+      puedeComprar: true,
+      iniciarSesion: async () => {},
+      actualizarPerfil: async () => null,
+      cerrarSesion: () => {}
+    })
+  })
+
   function renderProductoCard() {
     return render(
-      <CarritoProvider>
-        <ProductoCard producto={producto} />
-      </CarritoProvider>
+      <MemoryRouter>
+        <CarritoProvider>
+          <ProductoCard producto={producto} />
+        </CarritoProvider>
+      </MemoryRouter>
     )
   }
 
@@ -43,5 +66,25 @@ describe('ProductoCard', () => {
     renderProductoCard()
 
     expect(screen.getByText('$249.990')).toBeInTheDocument()
+  })
+
+  it('oculta el botón de compra para VENDEDOR manteniendo visible el stock una sola vez', () => {
+    useAuth.mockReturnValue({
+      token: 'fake-token',
+      usuario: { id: 2, nombre: 'Felipe', rol: 'VENDEDOR' },
+      estaAutenticado: true,
+      esAdmin: false,
+      esVendedor: true,
+      esCliente: false,
+      puedeComprar: false,
+      iniciarSesion: async () => {},
+      actualizarPerfil: async () => null,
+      cerrarSesion: () => {}
+    })
+
+    renderProductoCard()
+
+    expect(screen.queryByText('Agregar al carrito')).not.toBeInTheDocument()
+    expect(screen.getByText('Stock disponible: 10')).toBeInTheDocument()
   })
 })

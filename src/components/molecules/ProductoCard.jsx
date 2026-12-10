@@ -12,7 +12,7 @@ const formatoPrecio = new Intl.NumberFormat('es-CL', {
 
 function ProductoCard({ producto }) {
   const { agregarAlCarrito } = useCarrito()
-  const { esAdmin } = useAuth()
+  const { puedeComprar } = useAuth()
   const [agregado, setAgregado] = useState(false)
 
   const precioOriginal = Number(producto.precio) || 0
@@ -21,7 +21,7 @@ function ProductoCard({ producto }) {
   const sinStock = Number(producto.stock) <= 0
 
   function manejarAgregarAlCarrito() {
-    if (esAdmin || sinStock) return
+    if (!puedeComprar || sinStock) return
     agregarAlCarrito(producto)
     setAgregado(true)
   }
@@ -63,7 +63,7 @@ function ProductoCard({ producto }) {
           Stock disponible: {producto.stock}
         </p>
 
-        {!esAdmin && (
+        {puedeComprar && (
           <button
             className="btn btn-primary mt-3"
             type="button"
@@ -74,7 +74,7 @@ function ProductoCard({ producto }) {
           </button>
         )}
 
-        {agregado && !esAdmin && (
+        {agregado && puedeComprar && (
           <div className="alert alert-success mt-3 mb-0" role="status">
             <p className="mb-2">¡Producto agregado al carrito!</p>
             <Link to="/carrito" className="alert-link">

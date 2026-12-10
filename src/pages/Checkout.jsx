@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useCarrito } from '../context/CarritoContext'
 import { useAuth } from '../context/AuthContext'
-import { guardarPedido } from '../services/carritoService'
+import { useProductos } from '../context/ProductoContext'
+import { crearPedido } from '../services/pedidoService'
 import PublicTemplate from '../components/templates/PublicTemplate'
 
 const formatoPrecio = new Intl.NumberFormat('es-CL', {
@@ -14,6 +15,7 @@ const formatoPrecio = new Intl.NumberFormat('es-CL', {
 function Checkout() {
   const { items, totalCompra, vaciarCarrito } = useCarrito()
   const { usuario } = useAuth()
+  const { recargarProductos } = useProductos()
 
   const partesNombre = (usuario?.nombre || '').trim().split(' ')
   const [nombre, setNombre] = useState(partesNombre[0] || '')
@@ -25,6 +27,7 @@ function Checkout() {
   const [metodoPago, setMetodoPago] = useState('')
   const [compraConfirmada, setCompraConfirmada] = useState(null)
   const [errorConfirmacion, setErrorConfirmacion] = useState('')
+  const [enviando, setEnviando] = useState(false)
 
   const subtotal = Number(totalCompra) || 0
 
@@ -42,7 +45,7 @@ function Checkout() {
     }
   }
 
-  function manejarConfirmacion(evento) {
+  async function manejarConfirmacion(evento) {
     evento.preventDefault()
     setErrorConfirmacion('')
 
@@ -58,13 +61,13 @@ function Checkout() {
       return
     }
 
-    const esPagoPendienteEnTienda =
-      tipoEntrega === 'retiro' && metodoPago === 'Pago en efectivo en tienda'
+    if (tipoEntrega === 'despacho' && !direccion.trim()) {
+      setErrorConfirmacion('Ingresa una dirección válida para el despacho.')
+      return
+    }
 
-    const pedido = {
+    const payload = {
       numeroPedido: `SV-${Date.now()}`,
-      fecha: new Date().toISOString(),
-      usuarioEmail: usuario?.email || correo.trim(),
       cliente: {
         nombre: nombre.trim(),
         apellido: apellido.trim(),
@@ -74,30 +77,34 @@ function Checkout() {
       tipoEntrega,
       direccion: tipoEntrega === 'despacho' ? direccion.trim() : '',
       metodoPago,
-      estadoPago: esPagoPendienteEnTienda ? 'Pago pendiente' : 'Pago realizado',
       productos: items.map(item => ({
-        ...item,
+        id: item.id,
+        nombre: item.nombre,
         precio: Number(item.precio),
-        cantidad: Number(item.cantidad),
-        subtotal: Number(item.precio) * Number(item.cantidad)
-      })),
-      subtotal,
-      costoDespacho,
-      total: totalFinal,
-      estado: 'En preparación'
+        cantidad: Number(item.cantidad)
+      }))
     }
 
+    setEnviando(true)
     try {
-      guardarPedido(pedido)
-    } catch {
-      setErrorConfirmacion(
-        'No pudimos registrar tu pedido. Tu carrito se mantiene intacto. Puedes intentarlo nuevamente.'
-      )
-      return
+      const pedidoCreado = await crearPedido(payload)
+      await recargarProductos()
+      vaciarCarrito()
+      setCompraConfirmada(pedidoCreado)
+    } catch (error) {
+      if (error.status === 409) {
+        setErrorConfirmacion(
+          `Conflicto de inventario (409): ${error.message}. Ajusta la cantidad en tu carrito antes de continuar.`
+        )
+      } else {
+        setErrorConfirmacion(
+          error.message ||
+            'No pudimos registrar tu pedido. Tu carrito se mantiene intacto. Puedes intentarlo nuevamente.'
+        )
+      }
+    } finally {
+      setEnviando(false)
     }
-
-    vaciarCarrito()
-    setCompraConfirmada(pedido)
   }
 
   if (compraConfirmada) {
@@ -110,10 +117,10 @@ function Checkout() {
           <div className="alert alert-success" role="status">
             <h1 className="h3">¡Compra confirmada!</h1>
             <p className="mb-1">
-              Gracias por comprar en Sonido Vivo, {pedido.cliente.nombre}.
+              Gracias por comprar en Sonido Vivo, {pedido.cliente?.nombre}.
             </p>
             <p className="mb-0">
-              Tu pedido fue registrado correctamente y ya puedes seguir su estado en tu perfil.
+              Tu pedido quedó persistido en el sistema y el stock fue actualizado automáticamente.
             </p>
           </div>
 
@@ -128,11 +135,11 @@ function Checkout() {
 
               <p>
                 <strong>Cliente:</strong>{' '}
-                {pedido.cliente.nombre} {pedido.cliente.apellido}
+                {pedido.cliente?.nombre} {pedido.cliente?.apellido}
               </p>
 
               <p>
-                <strong>Correo:</strong> {pedido.cliente.correo}
+                <strong>Correo:</strong> {pedido.usuarioEmail || pedido.cliente?.correo}
               </p>
 
               <p>
@@ -167,16 +174,16 @@ function Checkout() {
               <h3 className="h5 mt-4">Productos comprados</h3>
 
               <ul className="list-group mb-3">
-                {pedido.productos.map(item => (
+                {pedido.productos?.map((item, idx) => (
                   <li
                     className="list-group-item d-flex justify-content-between gap-3"
-                    key={item.id}
+                    key={item.productoId || item.id || idx}
                   >
                     <span>
                       {item.nombre} × {item.cantidad}
                     </span>
                     <span className="text-nowrap">
-                      {formatoPrecio.format(item.subtotal)}
+                      {formatoPrecio.format(Number(item.subtotal) || 0)}
                     </span>
                   </li>
                 ))}
@@ -184,17 +191,17 @@ function Checkout() {
 
               <p className="d-flex justify-content-between mb-2">
                 <span>Subtotal productos</span>
-                <span>{formatoPrecio.format(pedido.subtotal)}</span>
+                <span>{formatoPrecio.format(Number(pedido.subtotal) || 0)}</span>
               </p>
 
               <p className="d-flex justify-content-between mb-2">
                 <span>Costo de despacho</span>
-                <span>{formatoPrecio.format(pedido.costoDespacho)}</span>
+                <span>{formatoPrecio.format(Number(pedido.costoDespacho) || 0)}</span>
               </p>
 
               <p className="d-flex justify-content-between fw-bold fs-5">
                 <span>Total de la compra</span>
-                <span>{formatoPrecio.format(pedido.total)}</span>
+                <span>{formatoPrecio.format(Number(pedido.total) || 0)}</span>
               </p>
 
               <p className="mb-0">
@@ -205,6 +212,13 @@ function Checkout() {
           </section>
 
           <div className="d-flex flex-wrap gap-2">
+            <Link
+              to={`/comprobante/${pedido.numeroPedido}`}
+              state={{ pedido }}
+              className="btn btn-primary"
+            >
+              Ver / Imprimir comprobante
+            </Link>
             <Link to="/perfil" className="btn btn-dark">
               Ver estado en Mi Perfil
             </Link>
@@ -400,14 +414,22 @@ function Checkout() {
               {errorConfirmacion && (
                 <div className="alert alert-danger" role="alert">
                   <p className="mb-2">{errorConfirmacion}</p>
-                  <button type="submit" className="btn btn-outline-danger">
+                  <button
+                    type="submit"
+                    className="btn btn-outline-danger btn-sm"
+                    disabled={enviando}
+                  >
                     Reintentar registro del pedido
                   </button>
                 </div>
               )}
 
-              <button type="submit" className="btn btn-success">
-                Confirmar compra
+              <button
+                type="submit"
+                className="btn btn-success"
+                disabled={enviando}
+              >
+                {enviando ? 'Procesando compra...' : 'Confirmar compra'}
               </button>
             </form>
           </section>

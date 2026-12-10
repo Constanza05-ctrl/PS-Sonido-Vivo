@@ -3,8 +3,9 @@ import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 
 function Navbar() {
-  const { estaAutenticado, esAdmin, usuario, cerrarSesion } = useAuth()
+  const { estaAutenticado, esAdmin, esVendedor, usuario, cerrarSesion } = useAuth()
   const navigate = useNavigate()
+  const esStaff = esAdmin || esVendedor
 
   function manejarLogout() {
     cerrarSesion()
@@ -41,7 +42,7 @@ function Navbar() {
               </li>
             )}
 
-            {estaAutenticado && !esAdmin && (
+            {estaAutenticado && !esStaff && (
               <li className="nav-item">
                 <NavLink className="nav-link" to="/carrito">
                   Carrito
@@ -69,12 +70,15 @@ function Navbar() {
                     Productos
                   </NavLink>
                 </li>
-                <li className="nav-item">
-                  <NavLink className="nav-link" to="/admin/pedidos">
-                    Pedidos
-                  </NavLink>
-                </li>
               </>
+            )}
+
+            {esStaff && (
+              <li className="nav-item">
+                <NavLink className="nav-link" to="/admin/pedidos">
+                  Pedidos
+                </NavLink>
+              </li>
             )}
 
             {estaAutenticado ? (

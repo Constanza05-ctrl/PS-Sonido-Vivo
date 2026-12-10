@@ -1,9 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import PublicTemplate from '../components/templates/PublicTemplate'
 import Button from '../components/atoms/Button'
 import { useAuth } from '../context/AuthContext'
-import { obtenerPedidosGuardados } from '../services/carritoService'
+import { obtenerPedidos } from '../services/pedidoService'
 
 const formatoPrecio = new Intl.NumberFormat('es-CL', {
   style: 'currency',
@@ -28,7 +28,8 @@ function formatearFecha(fechaIso) {
 
 function obtenerClaseEstadoPedido(estado) {
   if (estado === 'Entregado') return 'bg-success'
-  if (estado === 'Listo') return 'bg-primary'
+  if (estado === 'Despachado') return 'bg-primary'
+  if (estado === 'Listo') return 'bg-warning text-dark'
   return 'bg-info text-dark'
 }
 
@@ -41,10 +42,10 @@ function resolverEstadoPago(compra) {
 }
 
 function Perfil() {
-  const { usuario: usuarioAuth, esAdmin, actualizarPerfil } = useAuth()
+  const { usuario: usuarioAuth, esAdmin, esVendedor, actualizarPerfil } = useAuth()
 
   const usuario = {
-    nombre: usuarioAuth?.nombre || 'Cliente Sonido Vivo',
+    nombre: usuarioAuth?.nombre || 'Usuario Sonido Vivo',
     email: usuarioAuth?.email || 'cliente@sonidovivo.cl',
     rol: usuarioAuth?.rol || 'CLIENTE',
     estado: usuarioAuth?.activo !== false ? 'Activo' : 'Inactivo'
@@ -57,8 +58,36 @@ function Perfil() {
   const [errorPerfil, setErrorPerfil] = useState('')
   const [guardando, setGuardando] = useState(false)
 
+  const [pedidosUsuario, setPedidosUsuario] = useState([])
+  const [cargandoPedidos, setCargandoPedidos] = useState(false)
+  const [errorPedidos, setErrorPedidos] = useState('')
   const [busquedaOrden, setBusquedaOrden] = useState('')
   const [filtroEstado, setFiltroEstado] = useState('')
+
+  const esStaff = esAdmin || esVendedor
+
+  useEffect(() => {
+    if (esStaff) return
+
+    let activo = true
+    async function cargarMisPedidos() {
+      setCargandoPedidos(true)
+      setErrorPedidos('')
+      try {
+        const lista = await obtenerPedidos()
+        if (activo) setPedidosUsuario(lista)
+      } catch (err) {
+        if (activo) setErrorPedidos(err.message || 'No se pudo cargar tu historial.')
+      } finally {
+        if (activo) setCargandoPedidos(false)
+      }
+    }
+
+    cargarMisPedidos()
+    return () => {
+      activo = false
+    }
+  }, [esStaff])
 
   function iniciarEdicion() {
     setNombreForm(usuario.nombre)
@@ -85,22 +114,13 @@ function Perfil() {
         email: emailForm
       })
       setEditando(false)
-      setMensajePerfil('Tus datos personales fueron actualizados.')
+      setMensajePerfil('Tus datos personales fueron actualizados en el servidor.')
     } catch (err) {
       setErrorPerfil(err.message || 'No se pudieron actualizar los datos.')
     } finally {
       setGuardando(false)
     }
   }
-
-  const todosLosPedidos = obtenerPedidosGuardados()
-  const pedidosUsuario = todosLosPedidos
-    .filter(
-      pedido =>
-        pedido.usuarioEmail === usuario.email ||
-        pedido.cliente?.correo === usuario.email
-    )
-    .reverse()
 
   const pedidosFiltrados = pedidosUsuario.filter(compra => {
     const coincideId = String(compra.numeroPedido || '')
@@ -213,42 +233,30 @@ function Perfil() {
           </div>
 
           <div className="col-12 col-lg-8">
-            {esAdmin ? (
+            {esStaff ? (
               <div className="card shadow-sm border-0">
                 <div className="card-body">
                   <h5 className="card-title fw-bold mb-3">
-                    Panel de Cuenta Administrativa
+                    {esAdmin ? 'Panel de Cuenta Administrativa' : 'Panel de Ventas y Despachos'}
                   </h5>
                   <p className="text-muted">
-                    Tu cuenta tiene privilegios de administración en <strong>Sonido Vivo</strong>.
-                    Por reglas de negocio, este perfil está destinado exclusivamente a la gestión
-                    operativa del sistema y no realiza compras en la tienda.
+                    Tu cuenta tiene rol <strong>{usuario.rol}</strong> en <strong>Sonido Vivo</strong>.
+                    Desde aquí puedes acceder directamente a tus módulos operativos habilitados.
                   </p>
 
-                  <ul className="list-group list-group-flush mb-4">
-                    <li className="list-group-item px-0 d-flex justify-content-between align-items-center">
-                      <span>Gestión de cuentas, roles y estados de acceso</span>
-                      <span className="badge bg-success">Habilitado</span>
-                    </li>
-                    <li className="list-group-item px-0 d-flex justify-content-between align-items-center">
-                      <span>Administración de inventario, precios y ofertas</span>
-                      <span className="badge bg-success">Habilitado</span>
-                    </li>
-                    <li className="list-group-item px-0 d-flex justify-content-between align-items-center">
-                      <span>Control de pagos en tienda y estados de pedidos</span>
-                      <span className="badge bg-success">Habilitado</span>
-                    </li>
-                  </ul>
-
                   <div className="d-flex flex-wrap gap-2">
-                    <Link to="/admin/usuarios" className="btn btn-dark btn-sm">
-                      Gestión de Usuarios
-                    </Link>
-                    <Link to="/admin/productos" className="btn btn-outline-dark btn-sm">
-                      Gestión de Productos
-                    </Link>
-                    <Link to="/admin/pedidos" className="btn btn-outline-dark btn-sm">
-                      Gestión de Pedidos
+                    {esAdmin && (
+                      <>
+                        <Link to="/admin/usuarios" className="btn btn-dark btn-sm">
+                          Gestión de Usuarios
+                        </Link>
+                        <Link to="/admin/productos" className="btn btn-outline-dark btn-sm">
+                          Gestión de Productos
+                        </Link>
+                      </>
+                    )}
+                    <Link to="/admin/pedidos" className="btn btn-primary btn-sm">
+                      Gestión de Pedidos y Despachos
                     </Link>
                   </div>
                 </div>
@@ -262,7 +270,15 @@ function Perfil() {
                     </h5>
                   </div>
 
-                  {pedidosUsuario.length === 0 ? (
+                  {errorPedidos && (
+                    <div className="alert alert-danger py-2 small" role="alert">
+                      {errorPedidos}
+                    </div>
+                  )}
+
+                  {cargandoPedidos ? (
+                    <p className="text-muted py-3">Cargando tus compras registradas...</p>
+                  ) : pedidosUsuario.length === 0 ? (
                     <div className="text-center py-4">
                       <p className="text-muted mb-3">Aún no has realizado compras.</p>
                       <Link to="/catalogo" className="btn btn-primary btn-sm">
@@ -299,6 +315,7 @@ function Perfil() {
                             <option value="">Todos los estados</option>
                             <option value="En preparación">En preparación</option>
                             <option value="Listo">Listo</option>
+                            <option value="Despachado">Despachado</option>
                             <option value="Entregado">Entregado</option>
                           </select>
                         </div>
@@ -336,10 +353,10 @@ function Perfil() {
                                 <th>N° Orden</th>
                                 <th>Fecha</th>
                                 <th>Productos</th>
-                                <th>Entrega</th>
+                                <th>Entrega / Seguimiento</th>
                                 <th>Total</th>
-                                <th>Pago</th>
-                                <th>Pedido</th>
+                                <th>Estado</th>
+                                <th>Comprobante</th>
                               </tr>
                             </thead>
                             <tbody>
@@ -361,26 +378,42 @@ function Perfil() {
                                       </ul>
                                     </td>
                                     <td className="small">
-                                      {compra.tipoEntrega === 'despacho'
-                                        ? `Despacho (${compra.direccion})`
-                                        : 'Retiro en tienda'}
+                                      <div>
+                                        {compra.tipoEntrega === 'despacho'
+                                          ? `Despacho (${compra.direccion})`
+                                          : 'Retiro en tienda'}
+                                      </div>
+                                      {compra.codigoSeguimiento && (
+                                        <span className="badge bg-secondary font-monospace mt-1">
+                                          Tracking: {compra.codigoSeguimiento}
+                                        </span>
+                                      )}
                                     </td>
                                     <td className="fw-bold text-success">
                                       {formatoPrecio.format(Number(compra.total) || 0)}
-                                    </td>
-                                    <td>
-                                      <span
-                                        className={`badge ${
-                                          esPendiente ? 'bg-warning text-dark' : 'bg-success'
-                                        }`}
-                                      >
-                                        {estadoPago}
-                                      </span>
+                                      <div>
+                                        <span
+                                          className={`badge ${
+                                            esPendiente ? 'bg-warning text-dark' : 'bg-success'
+                                          }`}
+                                        >
+                                          {estadoPago}
+                                        </span>
+                                      </div>
                                     </td>
                                     <td>
                                       <span className={`badge ${obtenerClaseEstadoPedido(compra.estado)}`}>
                                         {compra.estado}
                                       </span>
+                                    </td>
+                                    <td>
+                                      <Link
+                                        to={`/comprobante/${compra.numeroPedido}`}
+                                        state={{ pedido: compra }}
+                                        className="btn btn-outline-dark btn-sm"
+                                      >
+                                        Ver ficha
+                                      </Link>
                                     </td>
                                   </tr>
                                 )

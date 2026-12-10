@@ -7,7 +7,7 @@ import PublicTemplate from '../components/templates/PublicTemplate'
 
 function Catalogo() {
   const { productos = [], cargando = false } = useProductos()
-  const { esAdmin } = useAuth()
+  const { esAdmin, esVendedor } = useAuth()
   const [busqueda, setBusqueda] = useState('')
   const [categoriaSeleccionada, setCategoriaSeleccionada] = useState('')
 
@@ -35,6 +35,14 @@ function Catalogo() {
 
   return (
     <PublicTemplate>
+      {esVendedor && (
+        <div className="container pt-4">
+          <div className="alert alert-info mb-0" role="status">
+            <strong>Modo consulta de Vendedor:</strong> estás visualizando el catálogo y stock en tiempo real para asesorar clientes. Las compras están deshabilitadas para tu rol.
+          </div>
+        </div>
+      )}
+
       {cargando ? (
         <div className="container py-5 text-center">
           <p className="text-muted">Cargando instrumentos...</p>

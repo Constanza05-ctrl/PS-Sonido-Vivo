@@ -6,6 +6,7 @@ import Inicio from './pages/Inicio'
 import Catalogo from './pages/Catalogo'
 import Carrito from './pages/Carrito'
 import Checkout from './pages/Checkout'
+import ResultadoCompra from './pages/ResultadoCompra'
 import Nosotros from './pages/Nosotros'
 import Contacto from './pages/Contacto'
 import Blog from './pages/Blog'
@@ -38,6 +39,14 @@ function App() {
             </ProtectedRoute>
           }
         />
+        <Route
+          path="/comprobante/:numeroPedido"
+          element={
+            <ProtectedRoute>
+              <ResultadoCompra />
+            </ProtectedRoute>
+          }
+        />
         <Route path="/pedidos" element={<Navigate to="/perfil" replace />} />
 
         {/* 3. Rutas Protegidas por Rol CLIENTE */}
@@ -58,7 +67,7 @@ function App() {
           }
         />
 
-        {/* 4. Rutas Protegidas por Rol ADMIN */}
+        {/* 4. Rutas Protegidas por Rol ADMIN / VENDEDOR */}
         <Route
           path="/admin/usuarios"
           element={
@@ -78,7 +87,7 @@ function App() {
         <Route
           path="/admin/pedidos"
           element={
-            <ProtectedRoute rolesPermitidos={['ADMIN']}>
+            <ProtectedRoute rolesPermitidos={['ADMIN', 'VENDEDOR']}>
               <AdminPedidos />
             </ProtectedRoute>
           }
