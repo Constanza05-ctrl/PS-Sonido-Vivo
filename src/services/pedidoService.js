@@ -22,6 +22,24 @@ export async function crearPedido(datosPedido) {
   }
 }
 
+export async function crearPreferenciaMercadoPago(datosPedido) {
+  try {
+    const respuesta = await api.post(ENDPOINTS.PAGOS_PREFERENCIA, datosPedido)
+    return respuesta.data
+  } catch (error) {
+    lanzarErrorPedido(error, 'No se pudo iniciar el pago con Mercado Pago')
+  }
+}
+
+export async function confirmarPagoMercadoPago(datosConfirmacion) {
+  try {
+    const respuesta = await api.post(ENDPOINTS.PAGOS_CONFIRMAR, datosConfirmacion)
+    return respuesta.data
+  } catch (error) {
+    lanzarErrorPedido(error, 'No se pudo confirmar el pago de Mercado Pago')
+  }
+}
+
 export async function obtenerPedidos() {
   try {
     const respuesta = await api.get(ENDPOINTS.PEDIDOS)

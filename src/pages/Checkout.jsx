@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { useCarrito } from '../context/CarritoContext'
 import { useAuth } from '../context/AuthContext'
 import { useProductos } from '../context/ProductoContext'
-import { crearPedido } from '../services/pedidoService'
+import { crearPedido, crearPreferenciaMercadoPago } from '../services/pedidoService'
 import PublicTemplate from '../components/templates/PublicTemplate'
 
 const formatoPrecio = new Intl.NumberFormat('es-CL', {
@@ -68,6 +68,7 @@ function Checkout() {
 
     const payload = {
       numeroPedido: `SV-${Date.now()}`,
+      frontendUrl: window.location.origin,
       cliente: {
         nombre: nombre.trim(),
         apellido: apellido.trim(),
@@ -87,6 +88,16 @@ function Checkout() {
 
     setEnviando(true)
     try {
+      if (metodoPago === 'Mercado Pago') {
+        const respuestaMP = await crearPreferenciaMercadoPago(payload)
+        if (!respuestaMP?.initPoint) {
+          throw new Error('Mercado Pago no devolvió la URL de pago.')
+        }
+        vaciarCarrito()
+        window.location.href = respuestaMP.initPoint
+        return
+      }
+
       const pedidoCreado = await crearPedido(payload)
       await recargarProductos()
       vaciarCarrito()
@@ -390,8 +401,11 @@ function Checkout() {
                     required
                   >
                     <option value="">Selecciona un método de pago</option>
+                    <option value="Mercado Pago">
+                      Mercado Pago (Checkout Pro · Tarjetas y Webpay)
+                    </option>
                     <option value="Tarjeta de crédito/débito">
-                      Tarjeta de crédito/débito (Pago inmediato)
+                      Tarjeta de crédito/débito (Pago directo)
                     </option>
                     <option value="Transferencia bancaria">
                       Transferencia bancaria (Pago inmediato)
@@ -405,9 +419,11 @@ function Checkout() {
                 </div>
 
                 <small className="text-muted">
-                  {tipoEntrega === 'retiro'
-                    ? 'Si eliges pago en efectivo, tu pedido quedará con estado "Pago pendiente" hasta cancelar en tienda.'
-                    : 'Para despacho a domicilio solo se admiten pagos electrónicos previos.'}
+                  {metodoPago === 'Mercado Pago'
+                    ? 'Serás redirigido a la pasarela oficial de Mercado Pago para autorizar el pago.'
+                    : tipoEntrega === 'retiro'
+                      ? 'Si eliges pago en efectivo, tu pedido quedará con estado "Pago pendiente" hasta cancelar en tienda.'
+                      : 'Para despacho a domicilio solo se admiten pagos electrónicos previos.'}
                 </small>
               </fieldset>
 
@@ -429,7 +445,13 @@ function Checkout() {
                 className="btn btn-success"
                 disabled={enviando}
               >
-                {enviando ? 'Procesando compra...' : 'Confirmar compra'}
+                {enviando
+                  ? metodoPago === 'Mercado Pago'
+                    ? 'Redirigiendo a Mercado Pago...'
+                    : 'Procesando compra...'
+                  : metodoPago === 'Mercado Pago'
+                    ? 'Continuar a Mercado Pago'
+                    : 'Confirmar compra'}
               </button>
             </form>
           </section>

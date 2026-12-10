@@ -1,7 +1,11 @@
 import { useEffect, useState } from 'react'
-import { Link, useLocation, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import PublicTemplate from '../components/templates/PublicTemplate'
-import { obtenerPedidoPorNumero } from '../services/pedidoService'
+import { useProductos } from '../context/ProductoContext'
+import {
+  obtenerPedidoPorNumero,
+  confirmarPagoMercadoPago
+} from '../services/pedidoService'
 
 const formatoPrecio = new Intl.NumberFormat('es-CL', {
   style: 'currency',
@@ -34,10 +38,50 @@ function obtenerClaseEstadoPedido(estado) {
 function ResultadoCompra() {
   const { numeroPedido } = useParams()
   const location = useLocation()
+  const [searchParams] = useSearchParams()
+  const { recargarProductos } = useProductos()
 
   const [pedido, setPedido] = useState(location.state?.pedido || null)
   const [cargando, setCargando] = useState(true)
+  const [verificandoMP, setVerificandoMP] = useState(false)
   const [error, setError] = useState('')
+  const [avisoMercadoPago, setAvisoMercadoPago] = useState(null)
+
+  const paymentId = searchParams.get('payment_id') || searchParams.get('collection_id')
+  const mpStatusQuery = searchParams.get('status') || searchParams.get('collection_status')
+
+  async function verificarConMercadoPago(idOperacion = paymentId, estadoUrl = mpStatusQuery) {
+    setVerificandoMP(true)
+    try {
+      const resMP = await confirmarPagoMercadoPago({
+        numeroPedido,
+        paymentId: idOperacion,
+        status: estadoUrl
+      })
+      setPedido(resMP.pedido)
+      await recargarProductos()
+
+      const opId = resMP.paymentId || idOperacion || 'OK'
+      if (resMP.pedido?.estadoPago === 'Pago realizado') {
+        setAvisoMercadoPago({
+          tipo: 'success',
+          texto: `Pago aprobado y verificado con Mercado Pago (Operación #${opId}).`
+        })
+      } else if (resMP.mpStatus === 'pending' || resMP.mpStatus === 'in_process') {
+        setAvisoMercadoPago({
+          tipo: 'warning',
+          texto: 'Tu pago sigue en revisión por Mercado Pago. El pedido permanecerá como "Pago pendiente" hasta confirmarse.'
+        })
+      } else if (resMP.mpStatus) {
+        setAvisoMercadoPago({
+          tipo: 'danger',
+          texto: 'El pago en Mercado Pago no fue aprobado. El pedido quedó con estado "Pago pendiente".'
+        })
+      }
+    } finally {
+      setVerificandoMP(false)
+    }
+  }
 
   useEffect(() => {
     let activo = true
@@ -46,8 +90,17 @@ function ResultadoCompra() {
       setCargando(true)
       setError('')
       try {
-        const data = await obtenerPedidoPorNumero(numeroPedido)
-        if (activo) setPedido(data)
+        if (paymentId || mpStatusQuery) {
+          await verificarConMercadoPago(paymentId, mpStatusQuery)
+        } else {
+          const data = await obtenerPedidoPorNumero(numeroPedido)
+          if (!activo) return
+          setPedido(data)
+
+          if (data?.metodoPago === 'Mercado Pago' && data?.estadoPago === 'Pago pendiente') {
+            await verificarConMercadoPago(null, null)
+          }
+        }
       } catch (err) {
         if (activo) {
           setPedido(null)
@@ -69,7 +122,7 @@ function ResultadoCompra() {
     return () => {
       activo = false
     }
-  }, [numeroPedido])
+  }, [numeroPedido, paymentId, mpStatusQuery])
 
   return (
     <PublicTemplate>
@@ -82,16 +135,35 @@ function ResultadoCompra() {
             </p>
           </div>
 
-          {pedido && (
-            <button
-              type="button"
-              className="btn btn-outline-dark btn-sm"
-              onClick={() => window.print()}
-            >
-              Imprimir comprobante
-            </button>
-          )}
+          <div className="d-flex flex-wrap gap-2">
+            {pedido?.metodoPago === 'Mercado Pago' && pedido?.estadoPago === 'Pago pendiente' && (
+              <button
+                type="button"
+                className="btn btn-warning btn-sm"
+                disabled={verificandoMP}
+                onClick={() => verificarConMercadoPago()}
+              >
+                {verificandoMP ? 'Verificando en Mercado Pago...' : 'Verificar pago en Mercado Pago'}
+              </button>
+            )}
+
+            {pedido && (
+              <button
+                type="button"
+                className="btn btn-outline-dark btn-sm"
+                onClick={() => window.print()}
+              >
+                Imprimir comprobante
+              </button>
+            )}
+          </div>
         </div>
+
+        {avisoMercadoPago && (
+          <div className={`alert alert-${avisoMercadoPago.tipo}`} role="status">
+            {avisoMercadoPago.texto}
+          </div>
+        )}
 
         {cargando && !pedido && (
           <div className="alert alert-info" role="status">
