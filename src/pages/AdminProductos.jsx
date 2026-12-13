@@ -43,6 +43,8 @@ function AdminProductos() {
   const [stockEditado, setStockEditado] = useState({})
   const [guardandoStock, setGuardandoStock] = useState({})
   const [errorStock, setErrorStock] = useState({})
+  const [productoAEliminar, setProductoAEliminar] = useState(null)
+  const [eliminando, setEliminando] = useState(false)
 
   const categorias = [
     ...new Set(
@@ -242,26 +244,27 @@ function AdminProductos() {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
-  async function manejarEliminacion(producto) {
-    const confirmar = window.confirm(
-      `¿Seguro que quieres eliminar "${producto.nombre}"?`
-    )
+  async function manejarEliminacion() {
+    if (!productoAEliminar || eliminando) return
 
-    if (!confirmar) return
+    setEliminando(true)
 
     try {
-      await borrarProducto(producto.id)
+      await borrarProducto(productoAEliminar.id)
 
-      if (productoEnEdicion?.id === producto.id) {
+      if (productoEnEdicion?.id === productoAEliminar.id) {
         limpiarFormulario()
       }
 
       setMensaje('Producto eliminado correctamente.')
+      setProductoAEliminar(null)
     } catch (error) {
       setMensaje(
         error.response?.data?.mensaje ||
         'No se pudo eliminar el producto. Inténtalo nuevamente.'
       )
+    } finally {
+      setEliminando(false)
     }
   }
 
@@ -798,7 +801,7 @@ function AdminProductos() {
                             <button
                               type="button"
                               className="btn btn-sm btn-outline-danger"
-                              onClick={() => manejarEliminacion(producto)}
+                              onClick={() => setProductoAEliminar(producto)}
                             >
                               Eliminar
                             </button>
@@ -826,6 +829,69 @@ function AdminProductos() {
             </table>
           </div>
         </section>
+
+        {productoAEliminar && (
+          <div
+            className="modal fade show d-block"
+            tabIndex="-1"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="tituloModalEliminar"
+            style={{ backgroundColor: 'rgba(0, 0, 0, 0.5)' }}
+          >
+            <div className="modal-dialog modal-dialog-centered">
+              <div className="modal-content shadow">
+                <div className="modal-header">
+                  <h2 className="modal-title fs-5" id="tituloModalEliminar">
+                    Confirmar eliminación
+                  </h2>
+
+                  <button
+                    type="button"
+                    className="btn-close"
+                    aria-label="Cerrar"
+                    disabled={eliminando}
+                    onClick={() => setProductoAEliminar(null)}
+                  />
+                </div>
+
+                <div className="modal-body">
+                  <p className="mb-2">
+                    ¿Estás seguro de que deseas eliminar este producto?
+                  </p>
+
+                  <p className="fw-bold mb-0">
+                    {productoAEliminar.nombre}
+                  </p>
+
+                  <p className="text-muted small mt-3 mb-0">
+                    Esta acción no se puede deshacer.
+                  </p>
+                </div>
+
+                <div className="modal-footer">
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    disabled={eliminando}
+                    onClick={() => setProductoAEliminar(null)}
+                  >
+                    Cancelar
+                  </button>
+
+                  <button
+                    type="button"
+                    className="btn btn-danger"
+                    disabled={eliminando}
+                    onClick={manejarEliminacion}
+                  >
+                    {eliminando ? 'Eliminando...' : 'Sí, eliminar'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
       </main>
     </PublicTemplate>
   )
