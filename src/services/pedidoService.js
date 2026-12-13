@@ -49,6 +49,14 @@ export async function obtenerPedidos() {
   }
 }
 
+export async function obtenerMisPedidos() {
+  return obtenerPedidos()
+}
+
+export async function obtenerTodosLosPedidos() {
+  return obtenerPedidos()
+}
+
 export async function obtenerPedidoPorNumero(numeroPedido) {
   try {
     const respuesta = await api.get(
@@ -70,4 +78,8 @@ export async function actualizarPedidoApi(numeroPedido, cambios) {
   } catch (error) {
     lanzarErrorPedido(error, 'No se pudo actualizar el pedido')
   }
+}
+
+export async function actualizarEstadoPedido(numeroPedido, payload) {
+  return actualizarPedidoApi(numeroPedido, payload)
 }
