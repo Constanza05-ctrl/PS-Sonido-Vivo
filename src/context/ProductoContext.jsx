@@ -1,10 +1,6 @@
+
 import { createContext, useContext, useEffect, useState } from 'react'
-import {
-  obtenerProductos,
-  agregarProducto,
-  actualizarProducto,
-  eliminarProducto
-} from '../services/productoService'
+import { obtenerProductos, agregarProducto, actualizarProducto, actualizarStockProducto, eliminarProducto } from '../services/productoService'
 
 const ProductoContext = createContext(null)
 
@@ -14,6 +10,7 @@ export function ProductoProvider({ children }) {
 
   async function recargarProductos() {
     setCargando(true)
+
     try {
       const lista = await obtenerProductos()
       setProductos(Array.isArray(lista) ? lista : [])
@@ -23,7 +20,9 @@ export function ProductoProvider({ children }) {
   }
 
   useEffect(() => {
-    recargarProductos()
+    recargarProductos().catch(error => {
+      console.error('Error al cargar productos:', error)
+    })
   }, [])
 
   async function crearProducto(nuevoProducto) {
@@ -38,10 +37,15 @@ export function ProductoProvider({ children }) {
     return actualizado
   }
 
-  async function borrarProducto(id) {
-    const eliminado = await eliminarProducto(id)
+  async function cambiarStockProducto(id, stock) {
+    const actualizado = await actualizarStockProducto(id, stock)
     await recargarProductos()
-    return eliminado
+    return actualizado
+  }
+
+  async function borrarProducto(id) {
+    await eliminarProducto(id)
+    await recargarProductos()
   }
 
   return (
@@ -52,6 +56,7 @@ export function ProductoProvider({ children }) {
         recargarProductos,
         crearProducto,
         editarProducto,
+        cambiarStockProducto,
         borrarProducto
       }}
     >
@@ -62,8 +67,10 @@ export function ProductoProvider({ children }) {
 
 export function useProductos() {
   const context = useContext(ProductoContext)
+
   if (!context) {
     throw new Error('useProductos debe usarse dentro de ProductoProvider')
   }
+
   return context
 }

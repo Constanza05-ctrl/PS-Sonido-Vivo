@@ -18,6 +18,7 @@ function Navbar() {
         <Link className="navbar-brand fw-bold" to="/">
           🎵 Sonido Vivo
         </Link>
+
         <button
           className="navbar-toggler"
           type="button"
@@ -26,6 +27,7 @@ function Navbar() {
         >
           <span className="navbar-toggler-icon"></span>
         </button>
+
         <div className="collapse navbar-collapse" id="navbarNav">
           <ul className="navbar-nav ms-auto align-items-lg-center gap-lg-2">
             <li className="nav-item">
@@ -59,26 +61,27 @@ function Navbar() {
             )}
 
             {esAdmin && (
+              <li className="nav-item">
+                <NavLink className="nav-link" to="/admin/usuarios">
+                  Usuarios
+                </NavLink>
+              </li>
+            )}
+
+            {esStaff && (
               <>
-                <li className="nav-item">
-                  <NavLink className="nav-link" to="/admin/usuarios">
-                    Usuarios
-                  </NavLink>
-                </li>
                 <li className="nav-item">
                   <NavLink className="nav-link" to="/admin/productos">
                     Productos
                   </NavLink>
                 </li>
-              </>
-            )}
 
-            {esStaff && (
-              <li className="nav-item">
-                <NavLink className="nav-link" to="/admin/pedidos">
-                  Pedidos
-                </NavLink>
-              </li>
+                <li className="nav-item">
+                  <NavLink className="nav-link" to="/admin/pedidos">
+                    Pedidos
+                  </NavLink>
+                </li>
+              </>
             )}
 
             {estaAutenticado ? (
@@ -86,6 +89,7 @@ function Navbar() {
                 <span className="badge bg-info text-dark">
                   {usuario?.nombre} ({usuario?.rol})
                 </span>
+
                 <button
                   type="button"
                   className="btn btn-outline-light btn-sm"

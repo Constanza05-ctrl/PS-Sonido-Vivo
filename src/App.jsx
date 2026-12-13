@@ -21,7 +21,6 @@ function App() {
   return (
     <ProductoProvider>
       <Routes>
-        {/* 1. Rutas Públicas */}
         <Route path="/" element={<Inicio />} />
         <Route path="/catalogo" element={<Catalogo />} />
         <Route path="/nosotros" element={<Nosotros />} />
@@ -30,7 +29,6 @@ function App() {
         <Route path="/login" element={<Login />} />
         <Route path="/acceso-denegado" element={<AccesoDenegado />} />
 
-        {/* 2. Rutas Protegidas por Sesión */}
         <Route
           path="/perfil"
           element={
@@ -39,6 +37,7 @@ function App() {
             </ProtectedRoute>
           }
         />
+
         <Route
           path="/comprobante/:numeroPedido"
           element={
@@ -47,9 +46,9 @@ function App() {
             </ProtectedRoute>
           }
         />
+
         <Route path="/pedidos" element={<Navigate to="/perfil" replace />} />
 
-        {/* 3. Rutas Protegidas por Rol CLIENTE */}
         <Route
           path="/carrito"
           element={
@@ -58,6 +57,7 @@ function App() {
             </ProtectedRoute>
           }
         />
+
         <Route
           path="/checkout"
           element={
@@ -67,7 +67,6 @@ function App() {
           }
         />
 
-        {/* 4. Rutas Protegidas por Rol ADMIN / VENDEDOR */}
         <Route
           path="/admin/usuarios"
           element={
@@ -76,14 +75,16 @@ function App() {
             </ProtectedRoute>
           }
         />
+
         <Route
           path="/admin/productos"
           element={
-            <ProtectedRoute rolesPermitidos={['ADMIN']}>
+            <ProtectedRoute rolesPermitidos={['ADMIN', 'VENDEDOR']}>
               <AdminProductos />
             </ProtectedRoute>
           }
         />
+
         <Route
           path="/admin/pedidos"
           element={

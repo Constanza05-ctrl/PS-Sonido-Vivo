@@ -18,17 +18,22 @@ function Catalogo() {
   const listaProductos = Array.isArray(productos) ? productos : []
 
   const categorias = [
-    ...new Set(listaProductos.map(producto => producto.categoria))
+    ...new Set(
+      listaProductos
+        .map(producto => producto.categoria?.trim())
+        .filter(Boolean)
+    )
   ].sort((a, b) => a.localeCompare(b, 'es'))
 
   const productosFiltrados = listaProductos.filter(producto => {
-    const coincideNombre = producto.nombre
-      .toLowerCase()
-      .includes(busqueda.trim().toLowerCase())
+    const nombre = (producto.nombre || '').toLowerCase()
+    const busquedaNormalizada = busqueda.trim().toLowerCase()
+
+    const coincideNombre = nombre.includes(busquedaNormalizada)
 
     const coincideCategoria =
       categoriaSeleccionada === '' ||
-      producto.categoria === categoriaSeleccionada
+      producto.categoria?.trim() === categoriaSeleccionada
 
     return coincideNombre && coincideCategoria
   })

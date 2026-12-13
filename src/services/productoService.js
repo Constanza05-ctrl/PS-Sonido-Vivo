@@ -15,6 +15,11 @@ export async function actualizarProducto(id, dto) {
   return respuesta.data
 }
 
+export async function actualizarStockProducto(id, stock) {
+  const respuesta = await api.patch(`/productos/${id}/stock`, { stock })
+  return respuesta.data
+}
+
 export async function eliminarProducto(id) {
   await api.delete(`/productos/${id}`)
 }
