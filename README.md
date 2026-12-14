@@ -11,7 +11,7 @@ Plataforma web e-commerce y panel de administración de **Sonido Vivo**, desarro
 
 - **Repositorio Frontend:** https://github.com/Constanza05-ctrl/PS-Sonido-Vivo.git
 - **Repositorio Backend:** https://github.com/Thian-Pereira/Backend-SonidoVivo.git
-
+-**Link del ERS y Presentacion en Drive:** https://drive.google.com/drive/folders/11jS3KioUB370NT0ry-jAnYuCMbMwZF3U
 ---
 
 ## Tecnologías y Arquitectura
